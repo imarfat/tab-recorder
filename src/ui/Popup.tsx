@@ -156,7 +156,13 @@ export function Popup() {
       {error && (
         <Alert>
           {error}
-          <button className="text-button" onClick={() => void refresh()}>
+          <button
+            className="text-button"
+            onClick={() => {
+              setError('');
+              void refresh();
+            }}
+          >
             Retry
           </button>
         </Alert>

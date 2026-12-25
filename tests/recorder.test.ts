@@ -111,7 +111,10 @@ it('isolates a new recording from late events after a stop timeout', async () =>
   old.emit('committed');
   const stopped = send({ type: Msg.Stop });
   await vi.advanceTimersByTimeAsync(10001);
-  expect((await stopped).phase).toBe('error');
+  expect(await stopped).toMatchObject({
+    phase: 'error',
+    message: expect.stringMatching(/finish stopping/),
+  });
   const next = await start(2);
   if (next.phase !== 'recording') throw Error('Restart failed');
   old.emit('late audio');

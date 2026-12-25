@@ -248,11 +248,17 @@ async function handle(command: Command): Promise<ResponseData> {
       throw new Error('A recording is already in progress.');
     const tab = requireCapturableTab(await activeTab(), command.tabId);
     await cache({ phase: Phase.Starting, tab });
+    let failure =
+      'Chrome could not open the recorder. Close the popup and try again.';
     try {
       await ensureOffscreen();
+      failure =
+        'Chrome could not capture this tab. Open a regular website and click the extension icon again.';
       const streamId = await chrome.tabCapture.getMediaStreamId({
         targetTabId: tab.id,
       });
+      failure =
+        'The recorder did not confirm startup. Reopen the popup to check its status before trying again.';
       await cache(
         await offscreen({
           type: Msg.Start,
@@ -264,8 +270,7 @@ async function handle(command: Command): Promise<ResponseData> {
     } catch {
       const failed: RecorderState = {
         phase: Phase.Error,
-        message:
-          'Chrome could not capture this tab. Open a regular website, click the extension icon, and try again. Chrome does not allow tab audio capture on restricted pages.',
+        message: failure,
       };
       await cache(failed);
       throw new Error(failed.message);
@@ -324,7 +329,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   return true;
 });
 chrome.downloads.onChanged.addListener((delta) => {
-  if (delta.state) void serial(() => settleDownload(delta.id)).catch(() => {});
+  if (delta.state)
+    void serial(() => settleDownload(delta.id)).catch(() => {
+      console.warn(
+        'Download status check failed. The next refresh will retry.',
+      );
+    });
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   void serial(async () => {
@@ -337,7 +347,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
       await offscreen({ type: Msg.Abort, tabId });
       await cache(await readState());
     }
-  }).catch(() => {});
+  }).catch(() => {
+    console.warn('Could not check the recorder after a tab closed.');
+  });
 });
 async function initialize(): Promise<void> {
   await reconcileDownloads();
@@ -348,8 +360,16 @@ async function initialize(): Promise<void> {
   );
 }
 chrome.runtime.onStartup.addListener(() => {
-  void serial(initialize).catch(() => {});
+  void serial(initialize).catch(() => {
+    console.warn(
+      'Recorder initialization failed. Reopen the popup to retry recovery.',
+    );
+  });
 });
 chrome.runtime.onInstalled.addListener(() => {
-  void serial(initialize).catch(() => {});
+  void serial(initialize).catch(() => {
+    console.warn(
+      'Recorder initialization failed. Reopen the popup to retry recovery.',
+    );
+  });
 });
