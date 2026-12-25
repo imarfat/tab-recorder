@@ -85,14 +85,22 @@ async function badge(state: RecorderState): Promise<void> {
     }),
   ]);
 }
+let lastCached: string | undefined;
+let badgePhase: Phase | undefined;
 async function cache(state: RecorderState): Promise<void> {
   // Only an error message needs to survive loss of the offscreen document.
   const cached =
     state.phase === Phase.Error
       ? { phase: Phase.Error, message: state.message }
       : { phase: Phase.Idle };
-  await chrome.storage.local.set({ state: cached });
+  const key = JSON.stringify(cached);
+  if (key !== lastCached) {
+    await chrome.storage.local.set({ state: cached });
+    lastCached = key;
+  }
+  if (badgePhase === state.phase) return;
   await badge(state);
+  badgePhase = state.phase;
   void chrome.runtime
     .sendMessage({ target: 'ui', type: Msg.State, state })
     .catch(() => {});

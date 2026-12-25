@@ -35,10 +35,6 @@ export function Popup() {
       );
   useEffect(() => {
     void refresh();
-    const tick = setInterval(() => setNow(Date.now()), 250);
-    const poll = setInterval(() => {
-      void refresh();
-    }, 2000);
     const listener = (
       message: Notice & { target?: string },
       sender: chrome.runtime.MessageSender,
@@ -49,8 +45,6 @@ export function Popup() {
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => {
-      clearInterval(tick);
-      clearInterval(poll);
       chrome.runtime.onMessage.removeListener(listener);
     };
   }, []);
@@ -73,12 +67,22 @@ export function Popup() {
   const state = snapshot?.state;
   const isLive =
     state?.phase === Phase.Recording || state?.phase === Phase.Paused;
+  useEffect(() => {
+    if (view !== 'recorder') return;
+    // Live controls receive state changes directly. Keep a slower fallback for crashes.
+    const poll = setInterval(() => void refresh(), isLive ? 10000 : 2000);
+    return () => clearInterval(poll);
+  }, [view, isLive]);
   const showLevel = view === 'recorder' && state?.phase === Phase.Recording;
   useEffect(() => {
     if (!showLevel) return;
     const port = chrome.runtime.connect({ name: Msg.Level });
     port.onMessage.addListener((value: number) => setLevel(value));
-    return () => port.disconnect();
+    const tick = setInterval(() => setNow(Date.now()), 250);
+    return () => {
+      clearInterval(tick);
+      port.disconnect();
+    };
   }, [showLevel]);
   const finishing =
     state?.phase === Phase.Stopping || state?.phase === Phase.Finalizing;
