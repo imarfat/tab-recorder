@@ -24,6 +24,8 @@ Uninstalling the extension or clearing its data removes local recordings. **Down
 
 ## Privacy
 
+[Read the privacy policy](https://imarfat.github.io/tab-recorder/privacy.html)
+
 Tab Recorder doesn’t upload audio or collect analytics. The Chrome Web Store release (1.0.0) saves the tab title and full page URL with each recording in your Chrome profile.
 
 For new recordings, the development build saves only the site origin (for example, `https://example.com`) alongside the title. Existing recordings keep their original URLs.
