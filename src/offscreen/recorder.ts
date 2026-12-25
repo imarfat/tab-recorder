@@ -65,7 +65,14 @@ function move(next: RecorderState): void {
   state = transition(state, next);
   publish();
 }
+function detachEncoder(): void {
+  if (!recorder) return;
+  recorder.ondataavailable = null;
+  recorder.onstop = null;
+  recorder.onerror = null;
+}
 function release(): void {
+  detachEncoder();
   clearInterval(meter);
   stream?.getTracks().forEach((track) => {
     track.onended = null;
@@ -139,7 +146,8 @@ async function start(
     source.connect(context.destination);
     source.connect(analyser); // A separate, unconnected analysis branch cannot duplicate speaker audio.
     const samples = new Float32Array(analyser.fftSize);
-    recorder = encoder.create(stream, settings.bitrate);
+    const session = encoder.create(stream, settings.bitrate);
+    recorder = session;
     const now = Date.now();
     recording = {
       id: crypto.randomUUID(),
@@ -213,6 +221,7 @@ async function start(
     context.onstatechange = () => {
       if (context?.state === 'suspended')
         void context.resume().catch(() => {
+          if (recorder !== session) return;
           void stop(
             true,
             'Tab playback was suspended. Stored audio has been preserved.',
@@ -331,9 +340,13 @@ function stop(interrupted = false, warning?: string): Promise<RecorderState> {
       });
       if (r.byteSize) await assembleRecording(r.id); // Integrity check, using Blob references only.
       move({ phase: Phase.Ready, recording: r });
-    } catch {
+    } catch (error) {
+      // A timed-out encoder can still deliver events. Finish only already queued writes.
+      detachEncoder();
+      await writes;
       r.status = Status.Interrupted;
-      r.warning = warning || storageWarning();
+      r.warning =
+        warning || (error instanceof Error ? error.message : storageWarning());
       await patchRecording(r.id, {
         status: Status.Interrupted,
         warning: r.warning,
@@ -368,6 +381,8 @@ async function handle(command: OffscreenCommand): Promise<unknown> {
     case Msg.Reset:
       if (busyPhases.includes(state.phase))
         throw new Error('Finish this recording first.');
+      recording = undefined;
+      stopPromise = undefined;
       if (state.phase !== Phase.Idle) move({ phase: Phase.Idle });
       return current();
     case Msg.Export: {
