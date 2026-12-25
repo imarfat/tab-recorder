@@ -124,12 +124,12 @@ To test an upgrade, set `PREVIOUS_DIST` to a trusted, unpacked previous build be
 
 Optional `RECORD_SECONDS=62` or `RECORD_SECONDS=1860` increases the first recording duration for one-minute or 31-minute checks. PowerShell: `$env:RECORD_SECONDS='62'`. `CHROME_PATH` can point to a compatible Chrome for Testing executable. The suite needs a recent Chromium with the experimental DevTools Extensions domain; this test-tool requirement does not change the extension's Chrome 116 minimum.
 
-See the [manual release checklist](TESTING.md).
+See the [testing guide and release checklist](docs/TESTING.md).
 
 ## Preparing a Chrome Web Store update
 
 1. Run `npm ci`, `npm run check`, and `npm run format:check`.
-2. Complete the manual release checklist on target Chrome/OS versions.
+2. Complete the testing guide and release checklist on target Chrome/OS versions.
 3. Zip the **contents** of `dist`, so `manifest.json` is at the ZIP root. Do not include source, node_modules, test profiles, or recordings.
 4. Upload the ZIP to the existing Tab Recorder listing in the Chrome Web Store developer dashboard. Supply screenshots, a listing description, and the privacy disclosure/URL required by the store.
 5. Explain each permission using the table above, especially local long-recording storage and confirmed downloads. Do not claim MP3, remote backup, infinite duration, or recovery of uncommitted bytes.
