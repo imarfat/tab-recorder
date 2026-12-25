@@ -32,11 +32,13 @@ it('does not republish a deleted recording when another tab closes', async () =>
   await putRecording(recording);
   let live: RecorderState = { phase: Phase.Ready, recording };
   const storage: Record<string, unknown> = { state: live };
+  const closeDocument = vi.fn();
   const onMessage = { addListener: vi.fn() };
   const onRemoved = { addListener: vi.fn() };
   const event = { addListener: vi.fn() };
   const updates: RecorderState[] = [];
   vi.stubGlobal('chrome', {
+    offscreen: { closeDocument },
     runtime: {
       id: 'test',
       getURL: (p: string) => p,
@@ -86,6 +88,7 @@ it('does not republish a deleted recording when another tab closes', async () =>
     data: { state: { phase: 'idle' } },
   });
   expect(await getRecording(recording.id)).toBeUndefined();
+  expect(closeDocument).toHaveBeenCalledOnce();
   onRemoved.addListener.mock.calls[0][0](999);
   await request(Msg.List); // Wait for earlier worker commands to finish.
   expect(JSON.stringify({ storage, updates, live })).not.toContain(

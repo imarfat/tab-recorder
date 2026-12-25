@@ -118,6 +118,7 @@ async function readState(): Promise<RecorderState> {
       if (r) return { ...state, recording: r };
       // Deletion and automatic cleanup must also drop the offscreen reference.
       await offscreen({ type: Msg.Reset });
+      await closeIfIdle();
       if (state.phase === Phase.Error)
         return { phase: Phase.Error, message: state.message };
       return { phase: Phase.Idle };
@@ -158,6 +159,18 @@ async function pending(): Promise<Record<string, PendingDownload>> {
       Record<string, PendingDownload> | undefined) ?? {}
   );
 }
+// Only call inside the serial worker queue. Keep Ready for the result screen,
+// and keep every Blob URL alive until Chrome has finished with the download.
+async function closeIfIdle(): Promise<void> {
+  try {
+    if (Object.keys(await pending()).length || !(await exists())) return;
+    if ((await offscreen({ type: Msg.Get })).phase === Phase.Idle)
+      await chrome.offscreen.closeDocument();
+  } catch {
+    // Cleanup is optional and must never turn a completed operation into a failure.
+    console.warn('Could not close the idle recorder.');
+  }
+}
 async function settleDownload(id: number): Promise<void> {
   const downloads = await pending();
   const item = downloads[id];
@@ -172,6 +185,7 @@ async function settleDownload(id: number): Promise<void> {
   if (await exists()) await offscreen({ type: Msg.Revoke, url: item.url });
   delete downloads[id];
   await chrome.storage.local.set({ downloads });
+  await closeIfIdle();
 }
 async function reconcileDownloads(): Promise<void> {
   for (const id of Object.keys(await pending()))
@@ -224,6 +238,7 @@ async function handle(command: Command): Promise<ResponseData> {
       await settleDownload(id); // Covers completion that beat persistence of the download ID.
     } catch (error) {
       await offscreen({ type: Msg.Revoke, url });
+      await closeIfIdle();
       throw error;
     }
     return snapshot();
@@ -258,6 +273,7 @@ async function handle(command: Command): Promise<ResponseData> {
   } else if (await exists()) {
     const next = await offscreen({ type: command.type });
     await cache(next);
+    if (command.type === Msg.Reset) await closeIfIdle();
   } else if (command.type === Msg.Reset) await cache({ phase: Phase.Idle });
   else
     throw new Error(
