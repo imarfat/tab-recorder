@@ -33,6 +33,22 @@ beforeEach(async () => {
   });
 });
 describe('durable recording storage', () => {
+  it('keeps 1.0.0 records with full URLs readable through recovery and cleanup', async () => {
+    const legacy = {
+      ...fixture(),
+      tabUrl: 'https://example.org/watch?id=123#part',
+    };
+    await putRecording(legacy);
+    await appendChunk(legacy.id, new Blob(['old audio']), 4000);
+    await recoverOrphans();
+    await cleanupSaved(1);
+    expect(await getRecording(legacy.id)).toMatchObject({
+      status: Status.Interrupted,
+      tabUrl: legacy.tabUrl,
+      byteSize: 9,
+    });
+    expect(await (await assembleRecording(legacy.id)).text()).toBe('old audio');
+  });
   it('aborts duplicate chunk writes without changing byte counters', async () => {
     await putRecording(fixture());
     await appendChunk('test', new Blob(['first']), 4000);

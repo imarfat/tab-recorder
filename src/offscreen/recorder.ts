@@ -153,7 +153,7 @@ async function start(
       id: crypto.randomUUID(),
       tabId: tab.id,
       tabTitle: tab.title,
-      tabUrl: tab.url,
+      tabUrl: tab.url ? new URL(tab.url).origin : undefined,
       createdAt: now,
       startedAt: now,
       accumulatedPausedMs: 0,

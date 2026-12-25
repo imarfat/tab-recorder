@@ -101,6 +101,9 @@ afterEach(() => {
 it('isolates a new recording from late events after a stop timeout', async () => {
   const first = await start(1);
   if (first.phase !== 'recording') throw Error('Start failed');
+  expect((await getRecording(first.recording.id))?.tabUrl).toBe(
+    'https://example.org',
+  );
   const old = encoders.at(-1)!;
   old.emit('committed');
   const stopped = send({ type: Msg.Stop });

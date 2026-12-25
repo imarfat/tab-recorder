@@ -109,9 +109,12 @@ export function PrivacyPage({ onBack }: { onBack?: () => void } = {}) {
         <details className="privacy-detail">
           <summary>About local storage</summary>
           <p>
-            Audio and recording details stay in this Chrome profile. Removing
-            the extension or clearing its data removes those local recordings.
-            Save important audio as files.
+            This Chrome profile stores your audio, tab title, website origin
+            (such as https://example.com), timing, and file details. Older
+            recordings may include the full page URL. Turning off titles in
+            filenames only changes downloaded names. Removing the extension or
+            clearing its data removes those local recordings. Save important
+            audio as files.
           </p>
           <p>
             Downloads use Chrome’s configured folder. A folder you independently

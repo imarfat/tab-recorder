@@ -58,7 +58,7 @@ The worker asks the offscreen document for current state after waking. Only the 
 
 ### Persistence and recovery
 
-`recordings` contains title, optional URL, tab ID, MIME type, timestamps, duration, pause accounting, status, byte count, and chunk count. `recordingChunks` uses `[recordingId, sequence]` keys and stores Blob chunks with timestamps. Each nonempty MediaRecorder chunk (nominally every 4 seconds) and its metadata checkpoint commit in one transaction with strict durability.
+`recordings` contains title, optional site origin (older entries may contain full URLs), tab ID, MIME type, timestamps, duration, pause accounting, status, byte count, and chunk count. `recordingChunks` uses `[recordingId, sequence]` keys and stores Blob chunks with timestamps. Each nonempty MediaRecorder chunk (nominally every 4 seconds) and its metadata checkpoint commit in one transaction with strict durability.
 
 Stop waits for the recorder's **stop event**, which follows its final **dataavailable** event, then awaits all queued writes. Chunk counts, ordering, and byte sizes are checked before Ready. Assembly composes encoded Blob references; it does not decode the recording into RAM or allocate one giant ArrayBuffer.
 
