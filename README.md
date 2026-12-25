@@ -120,6 +120,8 @@ npm run build
 npm run test:browser
 ```
 
+To test an upgrade, set `PREVIOUS_DIST` to a trusted, unpacked previous build before running the browser test. The test records in a disposable profile with the previous build, switches to the new build on restart, and compares stored audio and preferences before testing deletion.
+
 Optional `RECORD_SECONDS=62` or `RECORD_SECONDS=1860` increases the first recording duration for one-minute or 31-minute checks. PowerShell: `$env:RECORD_SECONDS='62'`. `CHROME_PATH` can point to a compatible Chrome for Testing executable. The suite needs a recent Chromium with the experimental DevTools Extensions domain; this test-tool requirement does not change the extension's Chrome 116 minimum.
 
 See [TESTING.md](TESTING.md) for the manual release checklist and [VALIDATION.md](VALIDATION.md) for checks actually run for version 1.0.0. Passing unit tests is not proof of all long-running browser behavior.

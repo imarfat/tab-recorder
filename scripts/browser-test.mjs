@@ -1,13 +1,51 @@
 /* Real-browser integration checks. No Chrome API or MediaRecorder mocks. */
-/* global chrome, document, indexedDB, Blob, AudioContext */
+/* global chrome, document, indexedDB, Blob, AudioContext, crypto */
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const results = resolve('test-results');
 await mkdir(results, { recursive: true });
+// Keep the unpacked path stable across restart so the extension ID stays the same.
+const previous = process.env.PREVIOUS_DIST;
+const scratch = previous
+  ? await mkdtemp(resolve(results, 'upgrade-'))
+  : undefined;
+const extensionPath = scratch ? resolve(scratch, 'extension') : resolve('dist');
+if (previous) await cp(previous, extensionPath, { recursive: true });
+
+async function storedAudio(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('tab-recorder');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const chunks = await new Promise((resolve, reject) => {
+      const req = db
+        .transaction('recordingChunks')
+        .objectStore('recordingChunks')
+        .getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return Promise.all(
+      chunks.map(async ({ recordingId, sequence, blob }) => ({
+        recordingId,
+        sequence,
+        digest: Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()),
+          ),
+        ),
+      })),
+    );
+  });
+}
+
 const server = createServer((_req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.end(
@@ -41,7 +79,7 @@ function passed(name) {
 let popup;
 try {
   const { id } = await browserCdp.send('Extensions.loadUnpacked', {
-    path: resolve('dist'),
+    path: extensionPath,
   });
   const extension = `chrome-extension://${id}`;
   passed('Production MV3 extension loads in Chrome');
@@ -325,12 +363,26 @@ try {
     .serviceWorkers()
     .find((w) => w.url().startsWith(extension));
   await worker.evaluate(() => chrome.offscreen.closeDocument());
+  const prefs = { bitrate: 96000, includeTitle: false, cleanupDays: 0 };
+  let before;
+  if (scratch) {
+    await popup.evaluate(
+      (settings) => chrome.storage.local.set({ settings }),
+      prefs,
+    );
+    before = await storedAudio(popup);
+    assert.ok(before.length > 0);
+  }
   await context.close();
+  if (scratch) {
+    await rename(extensionPath, resolve(scratch, 'original'));
+    await cp(resolve('dist'), extensionPath, { recursive: true });
+  }
   context = await chromium.launchPersistentContext(profile, launchOptions);
   const restartCdp = await context.browser().newBrowserCDPSession();
-  // CDP-loaded unpacked registrations are session-scoped; reattach the same build/profile.
+  // CDP-loaded unpacked registrations are session-scoped; reattach the same path/profile.
   const reloaded = await restartCdp.send('Extensions.loadUnpacked', {
-    path: resolve('dist'),
+    path: extensionPath,
   });
   assert.equal(reloaded.id, id);
   popup = await context.newPage();
@@ -350,6 +402,18 @@ try {
   passed(
     'Abrupt offscreen loss plus browser restart recovers committed chunks',
   );
+  if (scratch) {
+    assert.deepEqual(await storedAudio(popup), before);
+    assert.deepEqual((await snapshot()).data.settings, prefs);
+    assert.ok(
+      list.data.some(
+        (r) => r.id === first.data.state.recording.id && r.status === 'saved',
+      ),
+    );
+    passed(
+      'Upgrade preserves every audio chunk, saved status and user settings',
+    );
+  }
   const deletion = await popup.evaluate(
     (recordingId) =>
       chrome.runtime.sendMessage({
