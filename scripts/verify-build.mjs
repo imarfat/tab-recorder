@@ -17,6 +17,7 @@ assert.deepEqual([...manifest.permissions].sort(), [
   'unlimitedStorage',
 ]);
 for (const file of [
+  'LICENSE.txt',
   'popup.html',
   'offscreen.html',
   'recordings.html',
