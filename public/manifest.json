@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tab Recorder — Record Browser & Tab Audio",
   "short_name": "Tab Recorder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimum_chrome_version": "116",
   "description": "Record audio from the current browser tab. Private, reliable, and local. Pause, save, and recover recordings on your device.",
   "permissions": [
