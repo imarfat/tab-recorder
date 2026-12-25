@@ -1,22 +1,19 @@
 # Tab Recorder
 
-**Record Browser & Tab Audio**
+**[Install Tab Recorder from the Chrome Web Store](https://chromewebstore.google.com/detail/bhapemmhbnnmfjblelecapinlifhgagm)**
 
-Record audio from the current browser tab. Private, reliable, and local.
+Record audio from a single Chrome tab. Pause and resume whenever you like, then save the audio as a WebM file. Recordings stay on your device. No account or microphone access is needed.
 
-A Manifest V3 Chrome extension with a small React popup, durable local recording chunks, pause/resume, verified downloads, and interrupted-session recovery. No account, backend, analytics, upload, microphone access, remote assets, or site-specific downloading.
+## How to record
 
-## Load the built extension
-
-1. Open `chrome://extensions` in Chrome 116 or later.
-2. Turn on **Developer mode**.
-3. Choose **Load unpacked** and select this project's **dist** directory.
-4. Pin Tab Recorder to the toolbar. Open a regular website, click the extension icon, then **Start recording**.
-5. You can close the popup. Open it again to pause, resume, or stop. **Save recording** downloads a correctly named `.webm` file using Chrome's configured download location.
+1. Open a tab with audio and click the Tab Recorder extension icon.
+2. Select **Start recording**. You can close the popup while recording.
+3. Reopen Tab Recorder to pause, resume, or stop.
+4. Choose **Save recording** to download the file, or return to **Recent recordings** to save it later.
 
 The optional toolbar shortcut is **Ctrl+Shift+Y** (macOS: **Command+Shift+Y**). Chrome may leave this unassigned when another extension already uses it; configure shortcuts at `chrome://extensions/shortcuts`.
 
-## Development
+## Development for contributors
 
 Use Node.js 22.12+ or a current Node.js 24 release and npm.
 
@@ -25,7 +22,7 @@ npm install
 npm run dev
 ```
 
-`dev` makes a real extension build and watches source files. Load `dist` once, then reload the extension in `chrome://extensions` after rebuilds. There is deliberately no remote development server or injected hot-reload code. **Stop and save active recordings before reloading the extension.**
+`dev` makes a real extension build and watches source files. For local testing, open `chrome://extensions` in a separate Chrome profile, choose **Load unpacked**, and select `dist`. Reload the extension after each rebuild. There is deliberately no remote development server or injected hot-reload code. **Stop and save active recordings before reloading the extension.**
 
 ```sh
 npm run typecheck
@@ -125,17 +122,15 @@ npm run test:browser
 
 Optional `RECORD_SECONDS=62` or `RECORD_SECONDS=1860` increases the first recording duration for one-minute or 31-minute checks. PowerShell: `$env:RECORD_SECONDS='62'`. `CHROME_PATH` can point to a compatible Chrome for Testing executable. The suite needs a recent Chromium with the experimental DevTools Extensions domain; this test-tool requirement does not change the extension's Chrome 116 minimum.
 
-See [TESTING.md](TESTING.md) for the manual release checklist and [VALIDATION.md](VALIDATION.md) for checks actually run for this delivery. Passing unit tests is not proof of all long-running browser behavior.
+See [TESTING.md](TESTING.md) for the manual release checklist and [VALIDATION.md](VALIDATION.md) for checks actually run for version 1.0.0. Passing unit tests is not proof of all long-running browser behavior.
 
-## Chrome Web Store package
+## Preparing a Chrome Web Store update
 
 1. Run `npm ci`, `npm run check`, and `npm run format:check`.
 2. Complete the manual release checklist on target Chrome/OS versions.
 3. Zip the **contents** of `dist`, so `manifest.json` is at the ZIP root. Do not include source, node_modules, test profiles, or recordings.
-4. Upload that ZIP to the Chrome Web Store developer dashboard. Supply screenshots, a listing description, and the privacy disclosure/URL required by the store.
+4. Upload the ZIP to the existing Tab Recorder listing in the Chrome Web Store developer dashboard. Supply screenshots, a listing description, and the privacy disclosure/URL required by the store.
 5. Explain each permission using the table above, especially local long-recording storage and confirmed downloads. Do not claim MP3, remote backup, infinite duration, or recovery of uncommitted bytes.
-
-This delivery does not publish the extension or submit a store listing.
 
 ## Browser references
 
