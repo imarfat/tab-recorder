@@ -54,9 +54,7 @@ export type OffscreenCommand =
   | { type: typeof Msg.Export; id: string }
   | { type: typeof Msg.Revoke; url: string }
   | { type: typeof Msg.Abort; tabId: number };
-export type Notice =
-  | { type: typeof Msg.State; state: RecorderState }
-  | { type: typeof Msg.Level; level: number };
+export type Notice = { type: typeof Msg.State; state: RecorderState };
 export type Reply<T> = { ok: true; data: T } | { ok: false; error: string };
 export type ResponseData = Snapshot | Recording[] | Settings | undefined;
 export function isSettings(v: unknown): v is Settings {

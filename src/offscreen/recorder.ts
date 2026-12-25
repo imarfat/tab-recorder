@@ -24,7 +24,23 @@ let recording: Recording | undefined;
 let recorder: MediaRecorder | undefined;
 let stream: MediaStream | undefined;
 let context: AudioContext | undefined;
-let meter: ReturnType<typeof setInterval> | undefined;
+let readLevel: (() => number) | undefined;
+
+// The popup owns the subscription. Chrome disconnects it when the popup closes.
+chrome.runtime.onConnect.addListener((port) => {
+  if (
+    port.name !== Msg.Level ||
+    port.sender?.id !== chrome.runtime.id ||
+    port.sender.url !== chrome.runtime.getURL('popup.html')
+  )
+    return;
+  const timer = setInterval(() => {
+    if (state.phase === Phase.Recording && readLevel) {
+      port.postMessage(readLevel());
+    }
+  }, 150);
+  port.onDisconnect.addListener(() => clearInterval(timer));
+});
 let writes: Promise<void> = Promise.resolve();
 let stopPromise: Promise<RecorderState> | undefined;
 let recorderStopped: Promise<void> = Promise.resolve();
@@ -73,7 +89,7 @@ function detachEncoder(): void {
 }
 function release(): void {
   detachEncoder();
-  clearInterval(meter);
+  readLevel = undefined;
   stream?.getTracks().forEach((track) => {
     track.onended = null;
     track.stop();
@@ -228,21 +244,14 @@ async function start(
           );
         });
     };
-    meter = setInterval(() => {
-      if (state.phase !== Phase.Recording) return;
+    readLevel = () => {
       analyser.getFloatTimeDomainData(samples);
       const rms = Math.sqrt(
         samples.reduce((sum, sample) => sum + sample * sample, 0) /
           samples.length,
       );
-      void chrome.runtime
-        .sendMessage({
-          target: 'ui',
-          type: Msg.Level,
-          level: Math.min(1, rms * 3),
-        })
-        .catch(() => {});
-    }, 150);
+      return Math.min(1, rms * 3);
+    };
     return current();
   } catch (error) {
     clearTimeout(timeout);

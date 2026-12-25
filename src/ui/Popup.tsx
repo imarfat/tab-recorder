@@ -44,7 +44,6 @@ export function Popup() {
       sender: chrome.runtime.MessageSender,
     ) => {
       if (sender.id !== chrome.runtime.id || message.target !== 'ui') return;
-      if (message.type === Msg.Level) setLevel(message.level);
       if (message.type === Msg.State)
         setSnapshot((s) => (s ? { ...s, state: message.state } : s));
     };
@@ -74,6 +73,13 @@ export function Popup() {
   const state = snapshot?.state;
   const isLive =
     state?.phase === Phase.Recording || state?.phase === Phase.Paused;
+  const showLevel = view === 'recorder' && state?.phase === Phase.Recording;
+  useEffect(() => {
+    if (!showLevel) return;
+    const port = chrome.runtime.connect({ name: Msg.Level });
+    port.onMessage.addListener((value: number) => setLevel(value));
+    return () => port.disconnect();
+  }, [showLevel]);
   const finishing =
     state?.phase === Phase.Stopping || state?.phase === Phase.Finalizing;
   const starting = state?.phase === Phase.Starting || pending === Msg.Start;

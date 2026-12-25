@@ -23,6 +23,7 @@ class Encoder {
 }
 
 const encoders: Encoder[] = [];
+const connect = vi.fn();
 let send: (command: OffscreenCommand) => Promise<RecorderState>;
 const start = (id: number) =>
   send({
@@ -38,6 +39,7 @@ const start = (id: number) =>
 
 beforeEach(async () => {
   vi.resetModules();
+  connect.mockClear();
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
   });
@@ -78,6 +80,7 @@ beforeEach(async () => {
       id: 'test',
       getURL: (path: string) => path,
       onMessage: { addListener },
+      onConnect: { addListener: connect },
       sendMessage: async () => {},
     },
   });
@@ -127,4 +130,22 @@ it('isolates a new recording from late events after a stop timeout', async () =>
   expect(await (await assembleRecording(next.recording.id)).text()).toBe(
     'new audio',
   );
+});
+
+it('only sends levels while the popup is connected', async () => {
+  await start(3);
+  const postMessage = vi.fn();
+  const addListener = vi.fn();
+  connect.mock.calls[0][0]({
+    name: Msg.Level,
+    sender: { id: 'test', url: 'popup.html' },
+    postMessage,
+    onDisconnect: { addListener },
+  });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(postMessage).toHaveBeenCalledTimes(2);
+  addListener.mock.calls[0][0]();
+  await vi.advanceTimersByTimeAsync(300);
+  expect(postMessage).toHaveBeenCalledTimes(2);
+  expect((await send({ type: Msg.Get })).phase).toBe('recording');
 });
