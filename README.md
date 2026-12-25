@@ -54,7 +54,7 @@ The popup disappears whenever it closes, and MV3 service workers may terminate b
 
 Audio-only `getUserMedia` consumes the tab stream. A single source connects directly to `AudioContext.destination`, preserving tab playback without duplication. A separate analyser branch has no output connection. The recorder consumes the original stream. The reasons are `USER_MEDIA` and `BLOBS`; silence does not trigger the `AUDIO_PLAYBACK` reason's idle timeout.
 
-The worker asks the offscreen document for current state after waking. A stored UI snapshot is a cache, never evidence of a live recording. When no active recorder exists, unfinished metadata becomes interrupted. The captured tab stays the same when the user switches tabs.
+The worker asks the offscreen document for current state after waking. Only the last error message is cached across offscreen restarts. When no active recorder exists, unfinished metadata becomes interrupted. The captured tab stays the same when the user switches tabs.
 
 ### Persistence and recovery
 
@@ -79,7 +79,7 @@ Saved local copies remain available until explicit deletion or cleanup. Default 
 | `tabCapture`       | Record audio from a tab after explicit user invocation.                                                                                |
 | `activeTab`        | Identify the chosen active tab and read its title/URL after invocation, without broad host access.                                     |
 | `offscreen`        | Keep recording and tab playback alive after the popup closes.                                                                          |
-| `storage`          | Persist settings, UI snapshots, and pending download IDs. Audio itself uses IndexedDB.                                                 |
+| `storage`          | Persist settings, error state, and pending download IDs. Audio itself uses IndexedDB.                                                  |
 | `unlimitedStorage` | Avoid normal extension storage quota/eviction restrictions for long recordings; disk capacity still matters.                           |
 | `downloads`        | Save local audio and confirm download completion before enabling saved-copy cleanup. Only IDs initiated by this extension are queried. |
 

@@ -86,7 +86,12 @@ async function badge(state: RecorderState): Promise<void> {
   ]);
 }
 async function cache(state: RecorderState): Promise<void> {
-  await chrome.storage.local.set({ state });
+  // Only an error message needs to survive loss of the offscreen document.
+  const cached =
+    state.phase === Phase.Error
+      ? { phase: Phase.Error, message: state.message }
+      : { phase: Phase.Idle };
+  await chrome.storage.local.set({ state: cached });
   await badge(state);
   void chrome.runtime
     .sendMessage({ target: 'ui', type: Msg.State, state })
@@ -97,16 +102,25 @@ async function readState(): Promise<RecorderState> {
     const state = await offscreen({ type: Msg.Get });
     if (!busyPhases.includes(state.phase)) await recoverOrphans();
     // Download status may have changed since the recorder finished.
-    if (state.phase === Phase.Ready) {
+    if (
+      (state.phase === Phase.Ready || state.phase === Phase.Error) &&
+      state.recording
+    ) {
       const r = await getRecording(state.recording.id);
-      return r ? { ...state, recording: r } : { phase: Phase.Idle };
+      if (r) return { ...state, recording: r };
+      // Deletion and automatic cleanup must also drop the offscreen reference.
+      await offscreen({ type: Msg.Reset });
+      if (state.phase === Phase.Error)
+        return { phase: Phase.Error, message: state.message };
+      return { phase: Phase.Idle };
     }
     return state;
   }
   await recoverOrphans();
   const cached = (await chrome.storage.local.get('state')).state as
     RecorderState | undefined;
-  if (cached?.phase === Phase.Error) return cached;
+  if (cached?.phase === Phase.Error)
+    return { phase: Phase.Error, message: cached.message };
   return { phase: Phase.Idle };
 }
 async function activeTab(): Promise<TabInfo | undefined> {
@@ -290,8 +304,15 @@ chrome.downloads.onChanged.addListener((delta) => {
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   void serial(async () => {
-    if (await exists())
-      await cache(await offscreen({ type: Msg.Abort, tabId }));
+    if (!(await exists())) return;
+    const state = await offscreen({ type: Msg.Get });
+    if (
+      (state.phase === Phase.Recording || state.phase === Phase.Paused) &&
+      state.recording.tabId === tabId
+    ) {
+      await offscreen({ type: Msg.Abort, tabId });
+      await cache(await readState());
+    }
   }).catch(() => {});
 });
 async function initialize(): Promise<void> {
