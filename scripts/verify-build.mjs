@@ -26,6 +26,16 @@ for (const file of [
   ...Object.values(manifest.icons),
 ])
   assert.ok((await stat(join('dist', file))).size > 0, file);
+const notices = (
+  await readFile('dist/THIRD_PARTY_NOTICES.txt', 'utf8')
+).replaceAll('\r\n', '\n');
+for (const name of ['react', 'react-dom', 'scheduler', 'idb']) {
+  const license = await readFile(join('node_modules', name, 'LICENSE'), 'utf8');
+  assert.ok(
+    notices.includes(license.trim().replaceAll('\r\n', '\n')),
+    'Update third-party notice for ' + name,
+  );
+}
 async function inspect(dir) {
   for (const file of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, file.name);
